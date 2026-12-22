@@ -1,0 +1,31 @@
+<resources>
+    <string name="app_name">Train Tracker India</string>
+    <string name="hint_train_number">Enter train number</string>
+    <string name="btn_track">Track Train</string>
+    <string name="lbl_live_status">Live Status</string>
+    <string name="lbl_route">Route</string>
+    <string name="lbl_3d_view">3D Track View</string>
+    <string name="lbl_station">Station</string>
+    <string name="lbl_scheduled">Scheduled</string>
+    <string name="lbl_actual">Actual</string>
+    <string name="lbl_delay">Delay</string>
+    <string name="lbl_min">min</string>
+    <string name="lbl_on_time">On Time</string>
+    <string name="lbl_delayed">Delayed</string>
+    <string name="lbl_cancelled">Cancelled</string>
+    <string name="lbl_arrival">Arrival</string>
+    <string name="lbl_departure">Departure</string>
+    <string name="lbl_no_train">No train found</string>
+    <string name="lbl_enter_valid">Please enter a valid 5-digit train number</string>
+    <string name="lbl_refresh">Refresh</string>
+    <string name="lbl_favorites">Favorites</string>
+    <string name="lbl_recent">Recent Searches</string>
+    <string name="msg_loading">Loading train status…</string>
+    <string name="msg_error_network">Unable to connect. Please check your internet.</string>
+    <string name="msg_error_train">Train not found. Please check the train number.</string>
+    <string name="tab_track">Track</string>
+    <string name="tab_route">Route</string>
+    <string name="tab_3d">3D View</string>
+    <string name="content_train_icon">Train</string>
+    <string name="content_station_board">Station board</string>
+</resources>

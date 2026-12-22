@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="color_background">#121212</color>
+    <color name="color_surface">#1E1E1E</color>
+    <color name="color_text_primary">#E7E1EC</color>
+    <color name="color_text_secondary">#A8A2B2</color>
+    <color name="color_track">#555555</color>
+    <color name="color_station_board_bg">#2A2A2A</color>
+</resources>

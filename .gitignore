@@ -1,0 +1,43 @@
+# Android
+*.apk
+*.aab
+*.apks
+
+# Gradle
+.gradle/
+build/
+android/app/build/
+android/app/.gradle/
+
+# Local configuration files (sensitive info)
+local.properties
+keystore.properties
+*.jks
+*.keystore
+
+# Google Services (do not commit)
+google-services.json
+firebase.json
+
+# IntelliJ / Android Studio
+.idea/
+*.iml
+*.iws
+*.ipr
+
+# OS generated files
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Keystore files
+*.keystore
+
+# Fastlane
+fastlane/report.xml
+fastlane/Preview.html
+fastlane/screenshots
+
+# End of Android .gitignore
