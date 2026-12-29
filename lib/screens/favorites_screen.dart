@@ -4,7 +4,7 @@ import '../data/api_service.dart';
 import 'track_screen.dart';
 
 class FavoritesScreen extends StatelessWidget {
-  final RailRadarApi api;
+  final RailKitApi api;
   final List<String> favorites;
   final void Function(String trainNumber) onRemove;
 

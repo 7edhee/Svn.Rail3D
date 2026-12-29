@@ -6,7 +6,11 @@ import '../data/api_service.dart';
 import '../models.dart';
 import '../widgets/track3d.dart';
 
-/// Full-screen live 3D track view. Auto-refreshes every 30 seconds.
+/// Full-screen live 3D track view.
+///
+/// Auto-refreshes every 5 minutes — RailKit's free tier allows only
+/// 50 requests/month, so the view stays frugal (and the API client
+/// additionally serves repeat lookups from a 60 s cache).
 class TrackScreen extends StatefulWidget {
   final TrainRoute route;
   final LiveTrainStatus status;
@@ -18,35 +22,37 @@ class TrackScreen extends StatefulWidget {
 }
 
 class _TrackScreenState extends State<TrackScreen> {
+  static const _refreshInterval = Duration(minutes: 5);
+
   late LiveTrainStatus _status;
   late TrainRoute _route;
   Timer? _timer;
-  RailRadarApi? _api;
+  RailKitApi? _api;
+  bool _refreshing = false;
 
   @override
   void initState() {
     super.initState();
     _status = widget.status;
     _route = widget.route;
-    RailRadarApi.fromPrefs().then((a) {
+    RailKitApi.fromPrefs().then((a) {
       if (mounted) setState(() => _api = a);
     });
-    _timer = Timer.periodic(const Duration(seconds: 30), (_) => _refresh());
+    _timer = Timer.periodic(_refreshInterval, (_) => _refresh());
   }
 
   Future<void> _refresh() async {
     final api = _api;
-    if (api == null) return;
+    if (api == null || _refreshing) return;
+    _refreshing = true;
     try {
       final status = await api.getLiveStatus(_route.trainNumber);
-      final route = await api.getRoute(_route.trainNumber);
       if (!mounted) return;
-      setState(() {
-        _status = status;
-        _route = route;
-      });
+      setState(() => _status = status);
     } catch (_) {
       /* keep last known state */
+    } finally {
+      _refreshing = false;
     }
   }
 
@@ -107,7 +113,7 @@ class _TrackScreenState extends State<TrackScreen> {
                                     ? 'CANCELLED'
                                     : delayed
                                         ? 'DELAYED +${_status.delayMinutes} min'
-                                        : 'ON TIME • auto-refresh 30s',
+                                        : 'ON TIME • refreshes every 5 min',
                                 style: TextStyle(
                                   fontSize: 11,
                                   color: _status.isCancelled
@@ -121,9 +127,43 @@ class _TrackScreenState extends State<TrackScreen> {
                           ),
                         ),
                       ),
+                      IconButton(
+                        onPressed: _refreshing ? null : _refresh,
+                        icon: CircleAvatar(
+                          radius: 18,
+                          backgroundColor: Colors.black54,
+                          child: _refreshing
+                              ? const SizedBox(
+                                  width: 14,
+                                  height: 14,
+                                  child: CircularProgressIndicator(
+                                      strokeWidth: 2),
+                                )
+                              : const Icon(Icons.refresh,
+                                  size: 18, color: Colors.white),
+                        ),
+                        tooltip: 'Refresh now',
+                      ),
                     ],
                   ),
                   const Spacer(),
+                  if (_status.statusNote.isNotEmpty)
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: Colors.black54,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        _status.statusNote,
+                        style: const TextStyle(
+                            color: Color(0xFF80CBC4), fontSize: 12),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
@@ -150,7 +190,8 @@ class _TrackScreenState extends State<TrackScreen> {
                               _status.nextStation == null
                                   ? '→ destination'
                                   : '→ ${_status.nextStation}',
-                              style: const TextStyle(color: Colors.cyanAccent),
+                              style:
+                                  const TextStyle(color: Colors.cyanAccent),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -163,7 +204,9 @@ class _TrackScreenState extends State<TrackScreen> {
                               child: ClipRRect(
                                 borderRadius: BorderRadius.circular(4),
                                 child: LinearProgressIndicator(
-                                  value: _status.progress.clamp(0.0, 1.0).toDouble(),
+                                  value: _status.progress
+                                      .clamp(0.0, 1.0)
+                                      .toDouble(),
                                   minHeight: 6,
                                   backgroundColor: Colors.white12,
                                 ),
@@ -171,7 +214,7 @@ class _TrackScreenState extends State<TrackScreen> {
                             ),
                             const SizedBox(width: 8),
                             Text(
-                              '${(_status.progress * 100).round()}% • ${_route.totalDistanceKm} km',
+                              '${(_status.progress * 100).round()}% • ${_status.currentDistanceKm.toStringAsFixed(0)}/${_route.totalDistanceKm} km',
                               style: const TextStyle(fontSize: 12),
                             ),
                           ],

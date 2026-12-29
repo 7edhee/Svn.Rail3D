@@ -2,10 +2,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/api_service.dart';
 import '../models.dart';
+import '../settings.dart';
 import 'track_screen.dart';
 
 class LiveScreen extends StatefulWidget {
-  final RailRadarApi api;
+  final RailKitApi api;
   final List<String> favorites;
   final void Function(String trainNumber) onToggleFavorite;
 
@@ -71,9 +72,21 @@ class _LiveScreenState extends State<LiveScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Svn.Rail3D',
-              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w800, color: Colors.redAccent)),
+          Row(
+            children: [
+              Text('Svn.Rail3D',
+                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.w800, color: Colors.redAccent)),
+              const Spacer(),
+              ValueListenableBuilder<AppIconStyle>(
+                valueListenable: AppSettings.iconStyle,
+                builder: (context, style, _) => Icon(
+                  appIcon('train', style, selected: true),
+                  color: Colors.redAccent,
+                ),
+              ),
+            ],
+          ),
           const SizedBox(height: 12),
           TextField(
             controller: _controller,
@@ -107,8 +120,8 @@ class _LiveScreenState extends State<LiveScreen> {
               status: status,
               route: route,
               isFavorite: widget.favorites.contains(status.trainNumber),
-              onFavorite: () =>
-                  widget.onToggleFavorite(status.trainNumber),
+              onFavorite: () => widget.onToggleFavorite(status.trainNumber),
+              onRefresh: () => _track(status.trainNumber),
               onOpen3D: () => Navigator.of(context).push(
                 MaterialPageRoute(
                   builder: (_) => TrackScreen(route: route, status: status),
@@ -127,6 +140,7 @@ class _StatusCard extends StatelessWidget {
   final TrainRoute route;
   final bool isFavorite;
   final VoidCallback onFavorite;
+  final VoidCallback onRefresh;
   final VoidCallback onOpen3D;
 
   const _StatusCard({
@@ -134,12 +148,20 @@ class _StatusCard extends StatelessWidget {
     required this.route,
     required this.isFavorite,
     required this.onFavorite,
+    required this.onRefresh,
     required this.onOpen3D,
   });
 
   @override
   Widget build(BuildContext context) {
     final delayed = status.delayMinutes > 0;
+
+    // Distance-based "passed" marking — the provider timeline and the
+    // stoppage route use different index spaces, so compare kilometres.
+    final totalKm = route.totalDistanceKm > 0
+        ? route.totalDistanceKm
+        : (route.stations.isEmpty ? 1 : route.stations.last.distanceKm);
+    final trainKm = status.progress * totalKm;
 
     return Expanded(
       child: Card(
@@ -180,6 +202,11 @@ class _StatusCard extends StatelessWidget {
                       color: isFavorite ? Colors.amber : null,
                     ),
                   ),
+                  IconButton(
+                    onPressed: onRefresh,
+                    icon: const Icon(Icons.refresh),
+                    tooltip: 'Refresh (cached 60s)',
+                  ),
                 ],
               ),
               const SizedBox(height: 10),
@@ -192,7 +219,7 @@ class _StatusCard extends StatelessWidget {
                         ? 'CANCELLED'
                         : status.isRunning
                             ? 'RUNNING'
-                            : 'HALTED',
+                            : 'NOT RUNNING',
                     status.isCancelled
                         ? Colors.redAccent
                         : status.isRunning
@@ -206,6 +233,18 @@ class _StatusCard extends StatelessWidget {
                   _chip(status.date, Colors.blueGrey),
                 ],
               ),
+              if (status.statusNote.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(
+                  status.statusNote,
+                  style: Theme.of(context)
+                      .textTheme
+                      .bodySmall
+                      ?.copyWith(color: Colors.cyanAccent),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
               const SizedBox(height: 12),
               Row(
                 children: [
@@ -225,7 +264,8 @@ class _StatusCard extends StatelessWidget {
               const SizedBox(height: 6),
               Row(
                 children: [
-                  const Icon(Icons.arrow_forward, size: 16, color: Colors.cyanAccent),
+                  const Icon(Icons.arrow_forward,
+                      size: 16, color: Colors.cyanAccent),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
@@ -250,8 +290,10 @@ class _StatusCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  Text('${(status.progress * 100).round()}%',
-                      style: Theme.of(context).textTheme.labelMedium),
+                  Text(
+                    '${(status.progress * 100).round()}% • ${status.currentDistanceKm.toStringAsFixed(0)} km',
+                    style: Theme.of(context).textTheme.labelMedium,
+                  ),
                 ],
               ),
               const SizedBox(height: 10),
@@ -270,14 +312,22 @@ class _StatusCard extends StatelessWidget {
                   separatorBuilder: (_, _) => const Divider(height: 1),
                   itemBuilder: (context, i) {
                     final s = route.stations[i];
-                    final passed =
-                        i <= status.currentStationSequence;
+                    final passed = s.distanceKm <= trainKm;
+                    final isCurrent = (s.distanceKm - trainKm).abs() < 8;
                     return ListTile(
                       dense: true,
                       leading: Icon(
-                        passed ? Icons.check_circle : Icons.circle_outlined,
+                        isCurrent
+                            ? Icons.radio_button_checked
+                            : passed
+                                ? Icons.check_circle
+                                : Icons.circle_outlined,
                         size: 18,
-                        color: passed ? Colors.greenAccent : Colors.grey,
+                        color: isCurrent
+                            ? Colors.redAccent
+                            : passed
+                                ? Colors.greenAccent
+                                : Colors.grey,
                       ),
                       title: Text(
                         '${i + 1}. ${s.stationName} (${s.stationCode})',
@@ -286,6 +336,7 @@ class _StatusCard extends StatelessWidget {
                       ),
                       subtitle: Text(
                         '${s.distanceKm} km • arr ${s.scheduledArrival ?? '--'}'
+                        '${s.platform != null ? ' • PF ${s.platform}' : ''}'
                         '${s.delayMinutes > 0 ? ' • +${s.delayMinutes}m' : ''}',
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
@@ -309,7 +360,8 @@ class _StatusCard extends StatelessWidget {
         ),
         child: Text(
           label,
-          style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w700),
+          style:
+              TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w700),
         ),
       );
 }

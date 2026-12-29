@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../data/api_service.dart';
+import '../settings.dart';
 import 'favorites_screen.dart';
 import 'live_screen.dart';
 import 'search_screen.dart';
@@ -15,15 +16,15 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   int _index = 0;
-  late final RailRadarApi _api;
+  late final RailKitApi _api;
   final List<String> _favorites = [];
 
   @override
   void initState() {
     super.initState();
-    _api = RailRadarApi();
-    RailRadarApi.fromPrefs().then((a) {
-      if (mounted) setState(() => _api.apiKey = a.apiKey);
+    _api = RailKitApi();
+    RailKitApi.fromPrefs().then((a) {
+      if (mounted) setState(() => _api.apiKeyOverride(a.hasCustomKey ? a.apiKey : null));
     });
   }
 
@@ -54,33 +55,42 @@ class _HomeScreenState extends State<HomeScreen> {
       SettingsScreen(api: _api),
     ];
 
-    return Scaffold(
-      body: SafeArea(child: pages[_index]),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _index,
-        onDestinationSelected: (i) => setState(() => _index = i),
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.train_outlined),
-            selectedIcon: Icon(Icons.train),
-            label: 'Live',
+    return ValueListenableBuilder<AppIconStyle>(
+      valueListenable: AppSettings.iconStyle,
+      builder: (context, style, _) {
+        Widget navIcon(String name, {bool selected = false}) =>
+            Icon(appIcon(name, style, selected: selected));
+
+        return Scaffold(
+          body: SafeArea(child: pages[_index]),
+          bottomNavigationBar: NavigationBar(
+            selectedIndex: _index,
+            onDestinationSelected: (i) => setState(() => _index = i),
+            destinations: [
+              NavigationDestination(
+                icon: navIcon('train'),
+                selectedIcon: navIcon('train', selected: true),
+                label: 'Live',
+              ),
+              NavigationDestination(
+                icon: navIcon('search'),
+                selectedIcon: navIcon('search', selected: true),
+                label: 'Search',
+              ),
+              NavigationDestination(
+                icon: navIcon('star'),
+                selectedIcon: navIcon('star', selected: true),
+                label: 'Favorites',
+              ),
+              NavigationDestination(
+                icon: navIcon('settings'),
+                selectedIcon: navIcon('settings', selected: true),
+                label: 'Settings',
+              ),
+            ],
           ),
-          NavigationDestination(
-            icon: Icon(Icons.search),
-            label: 'Search',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.star_outline),
-            selectedIcon: Icon(Icons.star),
-            label: 'Favorites',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.settings_outlined),
-            selectedIcon: Icon(Icons.settings),
-            label: 'Settings',
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
 }

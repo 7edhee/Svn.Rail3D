@@ -2,6 +2,11 @@
 int asInt(dynamic v, {int fallback = 0}) =>
     v is num ? v.toInt() : (v is String ? int.tryParse(v) ?? fallback : fallback);
 
+/// Lenient double conversion for JSON values that may arrive as num/string.
+double asDouble(dynamic v, {double fallback = 0}) => v is num
+    ? v.toDouble()
+    : (v is String ? double.tryParse(v) ?? fallback : fallback);
+
 class Station {
   final String stationName;
   final String stationCode;
@@ -13,6 +18,7 @@ class Station {
   final int delayMinutes;
   final int day;
   final int sequence;
+  final String? platform;
 
   Station({
     required this.stationName,
@@ -25,20 +31,28 @@ class Station {
     this.delayMinutes = 0,
     this.day = 1,
     this.sequence = 0,
+    this.platform,
   });
 
-  factory Station.fromJson(Map<String, dynamic> j, int index) => Station(
-        stationName: j['station_name'] ?? j['stationName'] ?? 'Unknown Station',
-        stationCode: j['station_code'] ?? j['stationCode'] ?? '--',
-        distanceKm: asInt(j['distance_km'] ?? j['distanceKm']),
-        scheduledArrival: j['scheduled_arrival'] ?? j['scheduledArrival'],
-        scheduledDeparture: j['scheduled_departure'] ?? j['scheduledDeparture'],
-        actualArrival: j['actual_arrival'] ?? j['actualArrival'],
-        actualDeparture: j['actual_departure'] ?? j['actualDeparture'],
-        delayMinutes: asInt(j['delay_minutes'] ?? j['delayMinutes']),
-        day: asInt(j['day'], fallback: 1),
-        sequence: asInt(j['sequence'], fallback: index),
-      );
+  /// RailKit `route[]` entry from `/api/v1/trains/{no}/info`.
+  factory Station.fromRailKit(Map<String, dynamic> j, int index) {
+    String? time(dynamic v) {
+      final s = '${v ?? ''}'.trim();
+      return s.isEmpty || s == '--' ? null : s;
+    }
+
+    return Station(
+      stationName: j['stnName'] ?? 'Unknown Station',
+      stationCode: j['stnCode'] ?? '--',
+      distanceKm: asInt(j['distance']),
+      scheduledArrival: time(j['arrival']),
+      scheduledDeparture: time(j['departure']),
+      delayMinutes: asInt(j['delayMinutes']),
+      day: asInt(j['day'], fallback: 1),
+      sequence: index,
+      platform: j['platform']?.toString(),
+    );
+  }
 }
 
 class TrainRoute {
@@ -63,6 +77,16 @@ class TrainRoute {
     required this.stations,
     this.daysOfWeek = const [],
   });
+
+  /// Convert RailKit `running_days` bitmask ("1111111", Mon-first) to names.
+  static List<String> daysFromMask(String mask) {
+    const names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    final out = <String>[];
+    for (var i = 0; i < 7 && i < mask.length; i++) {
+      if (mask[i] == '1') out.add(names[i]);
+    }
+    return out;
+  }
 }
 
 class LiveTrainStatus {
@@ -83,8 +107,19 @@ class LiveTrainStatus {
   final String date;
   final int updatedAt;
 
-  /// Fractional progress along the route (0..1) when derivable.
+  /// Fractional progress along the route (0..1).
   final double progress;
+
+  /// Human-readable status line from the provider (e.g.
+  /// "Departed from VADODARA MARSHALLING(BRCY) at 21:37 29-Dec").
+  final String statusNote;
+
+  /// Distance covered / remaining, in km.
+  final double currentDistanceKm;
+  final double distanceRemainingKm;
+
+  /// Last provider update timestamp, e.g. "29-Dec-2026 21:37".
+  final String lastUpdate;
 
   LiveTrainStatus({
     required this.trainNumber,
@@ -104,6 +139,10 @@ class LiveTrainStatus {
     this.date = 'Today',
     this.updatedAt = 0,
     this.progress = 0.3,
+    this.statusNote = '',
+    this.currentDistanceKm = 0,
+    this.distanceRemainingKm = 0,
+    this.lastUpdate = '',
   });
 }
 
@@ -128,16 +167,20 @@ class TrainSearchResult {
     this.availableClasses = const [],
   });
 
-  factory TrainSearchResult.fromJson(Map<String, dynamic> j) => TrainSearchResult(
-        trainNumber: '${j['train_number'] ?? j['trainNumber'] ?? ''}',
-        trainName: j['train_name'] ?? j['trainName'] ?? 'Unknown Train',
-        source: j['source'] ?? 'Unknown',
-        destination: j['destination'] ?? 'Unknown',
-        departureTime: '${j['departure_time'] ?? j['departureTime'] ?? '--'}',
-        arrivalTime: '${j['arrival_time'] ?? j['arrivalTime'] ?? '--'}',
-        travelDuration: '${j['travel_duration'] ?? j['travelDuration'] ?? '--'}',
-        availableClasses: (j['available_classes'] ?? j['availableClasses'] ?? [])
-            .map<String>((e) => '$e')
+  /// RailKit `between` entry from `/api/v1/trains/between/{from}/{to}`.
+  factory TrainSearchResult.fromRailKit(Map<String, dynamic> j) =>
+      TrainSearchResult(
+        trainNumber: '${j['train_no'] ?? ''}',
+        trainName: j['train_name'] ?? 'Unknown Train',
+        source: j['from_stn_name'] ?? j['source_stn_name'] ?? 'Unknown',
+        destination: j['to_stn_name'] ?? j['dstn_stn_name'] ?? 'Unknown',
+        departureTime: '${j['from_time'] ?? '--'}',
+        arrivalTime: '${j['to_time'] ?? '--'}',
+        travelDuration: '${j['travel_time'] ?? '--'}',
+        availableClasses: '${j['classes_of_travel'] ?? ''}'
+            .split(',')
+            .map((e) => e.trim())
+            .where((e) => e.isNotEmpty)
             .toList(),
       );
 }

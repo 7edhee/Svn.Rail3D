@@ -5,7 +5,7 @@ import '../models.dart';
 import 'track_screen.dart';
 
 class SearchScreen extends StatefulWidget {
-  final RailRadarApi api;
+  final RailKitApi api;
 
   const SearchScreen({super.key, required this.api});
 

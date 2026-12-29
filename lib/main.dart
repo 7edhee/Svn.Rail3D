@@ -1,33 +1,53 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'screens/home_screen.dart';
+import 'settings.dart';
 
-void main() => runApp(const SvnRail3DApp());
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await AppSettings.load();
+  runApp(const SvnRail3DApp());
+}
 
 class SvnRail3DApp extends StatelessWidget {
   const SvnRail3DApp({super.key});
 
-  @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Svn.Rail3D',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        brightness: Brightness.dark,
-        useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFFE53935),
-          brightness: Brightness.dark,
-        ),
-        scaffoldBackgroundColor: const Color(0xFF0D1117),
-        inputDecorationTheme: const InputDecorationTheme(
-          border: OutlineInputBorder(),
-          enabledBorder: OutlineInputBorder(
-            borderSide: BorderSide(color: Color(0xFF30363D)),
+  ThemeData _build(Brightness brightness) {
+    final scheme = ColorScheme.fromSeed(
+      seedColor: const Color(0xFFE53935),
+      brightness: brightness,
+    );
+    return ThemeData(
+      useMaterial3: true,
+      colorScheme: scheme,
+      scaffoldBackgroundColor: brightness == Brightness.dark
+          ? const Color(0xFF0D1117)
+          : const Color(0xFFF6F8FA),
+      inputDecorationTheme: InputDecorationTheme(
+        border: const OutlineInputBorder(),
+        enabledBorder: OutlineInputBorder(
+          borderSide: BorderSide(
+            color: brightness == Brightness.dark
+                ? const Color(0xFF30363D)
+                : const Color(0xFFD0D7DE),
           ),
         ),
       ),
-      home: const HomeScreen(),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: AppSettings.themeMode,
+      builder: (context, mode, _) => MaterialApp(
+        title: 'Svn.Rail3D',
+        debugShowCheckedModeBanner: false,
+        theme: _build(Brightness.light),
+        darkTheme: _build(Brightness.dark),
+        themeMode: mode,
+        home: const HomeScreen(),
+      ),
     );
   }
 }
