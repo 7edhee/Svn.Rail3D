@@ -1,0 +1,22 @@
+name: svn_rail3d
+description: "Svn.Rail3D - Live Indian train tracking with a 3D track view."
+publish_to: "none"
+version: 2.0.0-beta+2
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  http: ^1.2.0
+  material_ui: ^1.14.0
+  shared_preferences: ^2.3.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
